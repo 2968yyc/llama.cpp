@@ -714,13 +714,13 @@ private:
     bool sleeping = false;
 
     void destroy() {
-        llama_init.reset();
-
         for (server_slot & slot : slots) {
             if (slot.can_speculate()) {
                 slot.spec.reset();
             }
         }
+
+        llama_init.reset();
 
         ctx = nullptr;
         model = nullptr;
