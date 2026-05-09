@@ -1232,8 +1232,17 @@ bool llama_model_base::load_tensors(llama_model_loader & ml) {
         split_sum += splits[i];
         splits[i] = split_sum;
     }
-    for (size_t i = 0; i < n_devices(); ++i) {
-        splits[i] /= split_sum;
+    if (split_sum <= 0.0f) {
+        // No free memory reported (e.g., trunk model already occupies GPU
+        // when loading a secondary model like MTP head from the same file).
+        // Fall back to uniform split so all layers go to device 0.
+        for (size_t i = 0; i < n_devices(); ++i) {
+            splits[i] = 1.0f;
+        }
+    } else {
+        for (size_t i = 0; i < n_devices(); ++i) {
+            splits[i] /= split_sum;
+        }
     }
 
     const int i_gpu_start = std::max(int(hparams.n_layer) + 1 - n_gpu_layers, 0);

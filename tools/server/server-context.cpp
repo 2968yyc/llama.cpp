@@ -836,8 +836,19 @@ private:
             SRV_INF("loading MTP head from '%s' (override_arch=%s)\n",
                     params_base.model.path.c_str(), mtp_arch);
 
-            auto mparams_mtp = common_model_params_to_llama(params_base);
+            // Fix: use default params for MTP head, not trunk's params.
+            // Trunk params carry per-layer buffer overrides (--n-cpu-moe) and
+            // other layer-indexed data that are invalid for the single-layer MTP head.
+            // Must copy device config from trunk to avoid empty devices/div-by-zero.
+            auto mparams_mtp = llama_model_default_params();
             mparams_mtp.override_arch = mtp_arch;
+            mparams_mtp.n_gpu_layers  = params_base.n_gpu_layers;
+            mparams_mtp.split_mode    = params_base.split_mode;
+            mparams_mtp.main_gpu      = params_base.main_gpu;
+            mparams_mtp.tensor_split  = params_base.tensor_split;
+            mparams_mtp.devices       = params_base.devices.empty() ? nullptr : params_base.devices.data();
+            mparams_mtp.use_mmap      = params_base.use_mmap;
+            mparams_mtp.use_direct_io = params_base.use_direct_io;
 
             model_mtp.reset(llama_model_load_from_file(params_base.model.path.c_str(), mparams_mtp));
             if (model_mtp == nullptr) {
